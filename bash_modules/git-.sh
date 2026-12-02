@@ -251,6 +251,7 @@ function git-push-repo() {
   echo ""
   echo "Finished at:"
   echo-now
+  wait "" 3
 }
 
 function git-pull-repo() {
@@ -289,6 +290,7 @@ function git-pull-repo() {
   echo ""
   echo "Finished at:"
   echo-now
+  wait "" 3
   echo-hr
 }
 
