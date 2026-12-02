@@ -133,13 +133,16 @@ function mysql-create_tabledefaults() {
   if [ "$app_schema" == "" ]; then
     exception "You need to specify a repo name to create tables for it"
   fi
+
   mysql-scriptgen_messageheader "for creating tables under database '$app_schema'"
   echo-hr
   declare -a sqltables=(
     "_account"
     "_apisettings"
     "_appsettings"
-    "_appconfig"
+    "_appConfig"
+    "_appUserConfig"#defines config variables for each user
+    "_appUserConfig_default" #defines defaults to reset to
     "_cron"
     "_dbTableMap"
     "_dbquery"
@@ -161,7 +164,6 @@ function mysql-create_tabledefaults() {
     "_sessions"
     "_siteplanner"
     "_sysquery"
-    "_usersettings"
     "_widgetgroups"
     "_widgets"
     "users"
@@ -182,17 +184,41 @@ function mysql-create_tabledefaults() {
 }
 
 function mysql-create_triggerdefaults() {
-  echo "";
-  echo "MYSQL script generator"
-  echo "for triggers:"
-  echo "Please see known issues at https://docs.google.com/document/d/1bMTcUt6DQW70PZvOneYKQEtTy_3UYQZ2VWJ8JlJAldE/edit?tab=t.nuyadt813088#heading=h.f2siiedaie44"
-  echo "you will need to copy and run SQL script"
-
+  clear
   app_schema=$1
   if [ "$app_schema" == "" ]; then
-    exception "You need to specify a repo name to create views for it"
+    exception "You need to specify a repo name to create triggers for it"
   fi
-  wait "OK?"
+  echo ""
+  echo "MYSQL script generator"
+  echo "for triggers:"
+  echo "Must be run in terminal"
+  echo "see known issues at https://docs.google.com/document/d/1bMTcUt6DQW70PZvOneYKQEtTy_3UYQZ2VWJ8JlJAldE/edit?tab=t.nuyadt813088#heading=h.f2siiedaie44"
+  echo "you will need to copy and run SQL script"
+  echo ""
+  echo-hr
+  declare -a sqltables=(
+    "_appConfig"
+    "_appUserConfig"
+    "_widgets"
+  )
+  size=${#sqltables[@]}
+  i=0
+  echo "use $app_schema;"
+  while [ $i -lt $size ]; do
+    tablename="${sqltables[$i]}"
+    echo "drop trigger if exists $app_schema."$tablename"_BEFORE_INSERT;"
+    echo "delimiter //"
+    echo "CREATE DEFINER = CURRENT_USER TRIGGER $app_schema."$tablename"_BEFORE_INSERT BEFORE INSERT ON $app_schema.$tablename FOR EACH ROW"
+    echo "BEGIN"
+    echo "IF new.UUID IS NULL THEN"
+    echo "SET new.UUID = uuid();"
+    echo "END IF;"
+    echo "END;//"
+    echo "delimiter ;"
+    i=$(($i + 1))
+  done
+  mysql-login
 }
 
 function mysql-create_viewdefaults() {
@@ -227,7 +253,8 @@ function mysql-scriptgen_messageheader() {
   clear
   echo "MYSQL script generator"
   echo "for triggers:"
-  echo "Please also see known issues at https://docs.google.com/document/d/1bMTcUt6DQW70PZvOneYKQEtTy_3UYQZ2VWJ8JlJAldE/edit?tab=t.nuyadt813088#heading=h.f2siiedaie44"
+  echo "Please also see known issues at "
+  echo "https://docs.google.com/document/d/1bMTcUt6DQW70PZvOneYKQEtTy_3UYQZ2VWJ8JlJAldE/edit?tab=t.nuyadt813088#heading=h.f2siiedaie44"
   echo "you will need to copy and run SQL script"
   echo ""
   echo -e "${weight_bold}${color_red}ON THE DATABASE PRODUCTION SERVER${font_reset}"
