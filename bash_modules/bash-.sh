@@ -76,16 +76,17 @@ bash-start-ubuntu-osconfigcheck() {
 
 function bash-push() {
   echo-styled "uploading bashtools to git"
-  wait "" 3
   git-push-repo bashtools
+  wait "" 3
   bash-pull
   ~www
 }
 
 function bash-pull() {
-  wait "downloading bashtools from git" 3
   echo "updating bash"
   git-pull-repo bashtools
+  echo "installing bashtools from git" 3
+  wait "" 3
   bash-install
 }
 
