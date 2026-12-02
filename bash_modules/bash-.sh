@@ -86,7 +86,7 @@ function bash-pull() {
   echo "updating bash"
   git-pull-repo bashtools
   echo "installing bashtools from git" 3
-  wait "" 3
+  wait "Restart Terminal" 3
   bash-install
 }
 
