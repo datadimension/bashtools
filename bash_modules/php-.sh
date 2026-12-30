@@ -113,7 +113,7 @@ function php-cfg() {
 	cfgfile=$MENUCHOICE
 	echo "CFG file $cfgfile"
 	sudo nano $cfgfile
-	nginx-start
+	nginx-restart
 }
 
 function ~php() {
@@ -128,13 +128,16 @@ function php-restart() {
 	php-start
 }
 
+#starts php
 function php-start() {
+	echo-b "Starting PHP"
 	sudo service php$PHP_DIR_VERSION-fpm start
 	ps aux | grep php
 }
 
+#stops php
 function php-stop() {
-	echo "Closing PHP"
+	echo-b "Stopping PHP"
 	ps aux | grep php
 	sudo pkill php-fpm
 }
@@ -181,7 +184,7 @@ function php-install-xdebug() {
 #20260203sudo chown -R $USER:www-data /var/log/xdebug.log
 #20260203sudo chmod -R 770  /var/log/xdebug.log
 
-#20260203nginx-start;
+#20260203nginx-restart;
 # echo "/etc/php/8.3/fpm/php.ini";
 #20260203echo-br "To check installed - visit the xdebug info at:"
 #20260203echo-nl "$www_repofocus/xdebuginfo.php";

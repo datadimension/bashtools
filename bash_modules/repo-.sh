@@ -59,6 +59,7 @@ function repo-install() {
   echo "Installing '$reponame' under $wwwroot/html/$dir"
   git-repo_install $dir $reponame
   composer-update
+  echo "For SSL install run nginx-sslInstall"
 }
 
 # sets up and assigns site to site index list, installing if needed

@@ -131,6 +131,87 @@ function logv() {
   tail -f -n 100 $wwwroot/$www_repofocus/storage/logs/$logname.log
 }
 
+# allow a list of options, then selection via number, the menu value being stored in MENUCHOICE
+# example call:
+# options=("goat" "horse" "ferrari")
+# std-menulistarray options "Menu Title Text"
+# echo MENUCHOICE
+# would give 'ferrari' if option 3 selected
+# note the argument on the menu call has no '$' for the array varialbe
+function std-menulistarray() {
+  arrayarg=$1[@]
+  title=$2
+  options=("${!arrayarg}")
+  choice=1
+  if [ "$title" != "" ]; then
+    echo ""
+    echo-b "$title"
+    echo ""
+  fi
+  for i in "${options[@]}"; do
+    echo $choice": $i"
+    choice=$((choice + 1))
+  done
+  echo ""
+  echo-b "Enter Choice:"
+  read choice
+  choice=$((choice - 1))
+  MENUCHOICE="${options[$choice]}"
+}
+
+function x20261230std-menulistarray() {
+  options=""$1""
+  title=$2
+  if [ "$title" != "" ]; then
+    echo ""
+    echo-b "$title"
+    echo ""
+  fi
+  #IFS=',' read -r -a values <<<"$options"
+  #optioncount=${#values[@]} #note no space in assignation
+  #optioncount=$optioncount-1
+  #for i in {0..$optioncount}; do
+  start=0
+  optioncount=${#options[@]}
+  for ((i = $start; i <= $optioncount; i++)); do
+    echo "$((i + 1)): ${values[$i]}"
+  done
+  echo ""
+  echo-b "Enter Choice:"
+  read choice
+  choice=$choice-1
+  MENUCHOICE=${values[$choice]}
+}
+
+## allow a list of options, then selection via number, the menu value being stored in MENUCHOICE
+# example call:
+# menu a,b,c,d "Menu Title Text"
+# echo MENUCHOICE
+# would give 'c' if option 3 selected
+function x20261230std-menu-listarray() {
+  options=$1
+  title=$2
+  if [ "$title" != "" ]; then
+    echo ""
+    echo-b "$title"
+    echo ""
+  fi
+  #IFS=',' read -r -a values <<<"$options"
+  #optioncount=${#values[@]} #note no space in assignation
+  #optioncount=$optioncount-1
+  #for i in {0..$optioncount}; do
+  start=0
+  optioncount=${#options[@]}
+  for ((i = $start; i <= $optioncount; i++)); do
+    echo "$((i + 1)): ${options[$i]}"
+  done
+  echo ""
+  echo-b "Enter Choice:"
+  read choice
+  choice=$choice-1
+  MENUCHOICE=${values[$choice]}
+}
+
 #accepts an associative array, lists keys by number then returns the value of the chosen option
 # example call:
 # log-.sh function log

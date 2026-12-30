@@ -14,34 +14,44 @@ function nginx-install() {
 }
 
 # restart nginx and php completely
-function nginx-start() {
-  read -p "Restart Nginx ? y/n" -t 10 input
+function nginx-restart() {
+  echo-b "Nginx RESTART"
+  read -p "y/n?" -t 10 input
   if [ "$input" == "n" ]; then
     return 0
   fi
-  fsys-securerepo $www_repofocus FORCED
+  fsys-securerepo $www_repofocus
   clear
-  echo-hr "Closing Nginx / PHP"
-  php-stop
-  sudo service nginx stop
-  sudo pkill -f nginx &
-  wait $!
-
-  sudo logrotate -f /etc/logrotate.d/nginx
   echo-hr
-  echo "Starting Nginx / PHP-fpm"
-  php-restart
-  sudo service nginx start
-  sudo /etc/init.d/cron start
-  if [ -e /var/run/nginx.pid ]; then
-    echo "finished restart"
-  else
-    echo-h1 "NGINX FAIL"
-    sudo nginx -t
-    log-nginxerror
-  fi
+  php-stop
+  nginx-stop
+  echo-hr
+  php-start
+  nginx-start
   echo-now
   echo-hr
+}
+
+#stops nginx
+function nginx-stop() {
+  echo-b "Stopping NGINX"
+  sudo service nginx stop
+  sudo pkill -f nginx &
+  sudo logrotate -f /etc/logrotate.d/nginx
+}
+
+#starts nginx
+function nginx-start() {
+  echo-b "Starting NGINX"
+  sudo service nginx start
+  if [ -e /var/run/nginx.pid ]; then
+    sudo /etc/init.d/cron start
+    echo "finished restart"
+  else
+    echo "NGINX FAIL"
+    sudo nginx -t
+    #20261230 correct to log error log-nginxerror
+  fi
 }
 
 function nginx-deploylocalserveradmin() {
@@ -112,7 +122,7 @@ function nginx-setserverblock() {
   php ~/bashtools/php_helpers/nginx/serverblock.php repo_name=$reponame sslcertificate=$sslcertificate APP_URL=$localurl PHP_DD_VERSION=$PHP_DD_VERSION
   echo "setting file permissions for server block and restarting nginx"
   sudo chown $USER:www-data /etc/nginx/sites-enabled/$reponame
-  nginx-start
+  nginx-restart
 }
 
 function nginx-testfunc() {
@@ -157,11 +167,96 @@ function nginx-cert-copyselfsigned() {
   sudo cp ~/bashtools/templates/nginx/domainsetup/selfsslcert/dhparam.pem /etc/nginx/dhparam.pem
 }
 
-#guides on creation and install registered cert - namecheap was used for certificate
+function nginx-sslcertSignedReissue() {
+  tld=$1
+  clear
+  echo "This is to use a generate a real certification using a cert authority such as namecheap.com"
+  echo-br
+  echo-br "https://www.namecheap.com/support/knowledgebase/article.aspx/811/70/how-do-i-reissue-my-ssl-certificate/?utm_source=sendgrid_reissue&utm_medium=email&utm_campaign=mulsslreissued30"
+  echo-br "Run this on your actual live server, not the test"
+  echo-hr
+  if [ "$tld" == "" ]; then
+    read -p "Please enter the top domain name for the certificate eg 'example.co.uk' (subdomans are addressed later): " tld
+  fi
+  echo "Please work through these in order, note you may need to revisit after Authority has emailed you a certificate"
+  options=("CSR Gen" "Upload CSR" "Domain Validation" "Certificate Upload")
+  std-menulistarray options "Certifcate Generation Stage"
+  stage=$MENUCHOICE
+  clear
+  echo-b $stage
+  echo-hr
+  if [ "$stage" == "CSR Gen" ]; then
+    nginx-createCSR $tld
+  elif [ "$stage" == "Upload CSR" ]; then
+    echo "visit"
+    echo "https://ap.www.namecheap.com/ProductList/SslCertificates"
+    echo-br "And select REISSUE for the $tld domain"
+    echo "Help page:"
+    echo-br "https://www.namecheap.com/support/knowledgebase/article.aspx/811/70/how-do-i-reissue-my-ssl-certificate/?utm_source=sendgrid_reissue&utm_medium=email&utm_campaign=mulsslreissued30"
+  elif [ "$stage" == "Domain Validation" ]; then
+    echo "visit"
+    echo-br "https://ap.www.namecheap.com/domains/ssl/reissue/34920515/liveinfo247.com/apps/DetailsPage/"
+    echo-br "Use CNAME record as validation method"
+    echo "Note:"
+    echo-br "CNAME domain might be give something like (with any chose subdomains):"
+    cnamedomain="_r1a1nd1om1k1e1y"
+    cnamevalue="_r1a1n1d1o1m1v1a1l1u1e"
+    echo "Domain: $cnamedomain.$tld  VALUE:  $cnamevalue"
+    echo "Domain: $cnamedomain.subdomain1.$tld  VALUE:  $cnamevalue"
+    echo-br "Domain: $cnamedomain.subdomain2.$tld  VALUE:  $cnamevalue"
+    echo-br "Remove the TLD ($tld) in all Domains given so this becomes"
+    echo "Domain: $cnamedomain  VALUE:  $cnamevalue"
+    echo "Domain: $cnamedomain.subdomain1  VALUE:  $cnamevalue"
+    echo-br "Domain: $cnamedomain.subdomain2  VALUE:  $cnamevalue"
+    echo "Once the CNAME is validated wait for email containing certificate to run next stage"
+  elif [ "$stage" == "Certificate Upload" ]; then
+    echo "Help Page"
+    echo-br "https://www.namecheap.com/support/knowledgebase/article.aspx/9419/33/installing-an-ssl-certificate-on-nginx/"
+    echo "Download and extract the certificate file, and open the CRT file contained eg in Notepad and Copy Paste it"
+    echo "Bundle Tool:"
+    echo-br "https://decoder.link/result"
+    echo-br "It will require copied CSR:"
+    echo "Run decoder and scroll down to find 'Bundle (Nginx)'"
+    echo "Click the floppy disk icon to download bundle"
+  fi
+}
+
+#creates a new CSR file
+function nginx-createCSR() {
+  tld=$1
+  if [ "$tld" == "" ]; then #abort if no new reponame given
+    exception "Top level domain name required"
+  fi
+  #remove .com .co.uk etc for a plain name
+  certname=${tld%.*}
+  certname=${certname%.*}
+  mkdir -p ~/sslfiles/$certname
+  cd ~/sslfiles/$certname
+  rm *.*
+  echo-br "Now to generate CSR for $tld"
+  echo "https://www.namecheap.com/support/knowledgebase/article.aspx/9446/2290/generating-csr-on-apache-opensslmodsslnginx-heroku/"
+  echo-hr
+  echo-br
+  read -p "Country code [eg GB for Great Britain]: " CC
+  read -p "State [eg Surrey]: " ST
+  read -p "Locality [eg London]: " LO
+  echo "Generating CSR - this may take a while"
+  openssl req -nodes -newkey rsa:2048 -keyout $tld.key -out $tld.csr -subj "/C=$CC/ST=$ST/L=$LO/O=NA/OU=NA/CN=$tld"
+  clear
+  echo "Now go to your certificate supplier and enter this as the Certificate Signing Request"
+  echo-nl
+  echo-hr
+  echo-br
+  cat $tld.csr
+  echo-br
+  echo-hr
+}
+
+#guides obn creation and install registered cert - namecheap was used for certificate
 function nginx-cert-createregistered() {
   echo "check this works after updates"
   return 0
-  echo-nl "Run this on your actual live server, not the test"
+  echo "Generating new CSR"
   echo "This may take an hour whereby this ssh window should be kept open, as we will need to request ssl key from third party"
   read -p "Enter main domain name the ssl cert will be againts eg example_com: " certdomain
   mkdir -p ~/sslfiles/$certdomain
@@ -175,8 +270,11 @@ function nginx-cert-createregistered() {
 
   echo "Now go to your certificate supplier and enter this as the Certificate Signing Request"
   echo-nl
+  echo-hr
+  echo-br
   cat $certdomain.csr
-  echo ""
+  echo-br
+  echo-hr
   read -p "Use CNAME validation and ensure this passes and hit enter when certificate is issued" wait
 
   cd ~/sslfiles/$certdomain
@@ -205,5 +303,5 @@ function nginx-cert-createregistered() {
 #edit current repo block
 function nginx-edit() {
   sudo nano /etc/nginx/sites-enabled/$www_repofocus
-  nginx-start
+  nginx-restart
 }
