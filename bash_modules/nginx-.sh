@@ -301,7 +301,7 @@ function nginx-cert-createregistered() {
 }
 
 #edit current repo block
-function nginx-edit() {
+function nginx-wwwedit() {
   sudo nano /etc/nginx/sites-enabled/$www_repofocus
   nginx-restart
 }
